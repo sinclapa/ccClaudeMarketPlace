@@ -6,6 +6,15 @@ export type Build = {
   url: string
 }
 
+/** One failed check on a PR's head commit, with its error lines. */
+export type Failure = {
+  /** "Workflow / job" for an Actions run, else the check or status name. */
+  name: string
+  url: string
+  /** Failure annotations, else the check's own title: one line each. */
+  messages: string[]
+}
+
 export type PullRequest = {
   number: number
   title: string
@@ -14,6 +23,8 @@ export type PullRequest = {
   isDraft: boolean
   repo: string
   build: Build | null
+  /** Filled only while the build is failed. */
+  failures: Failure[]
 }
 
 export type RepoView = {

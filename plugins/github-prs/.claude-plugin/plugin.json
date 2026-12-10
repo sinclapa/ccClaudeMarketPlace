@@ -1,6 +1,6 @@
 {
   "name": "github-prs",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "A pane listing open GitHub pull requests and the latest check/build state, with a popup when a build fails",
   "author": {
     "name": "sinclapa"
