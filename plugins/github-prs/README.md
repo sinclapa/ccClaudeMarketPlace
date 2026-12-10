@@ -2,6 +2,8 @@
 
 A Claude Code mod that keeps a **GitHub PRs** pane beside the chat. The pane lists open pull requests with each one's check status (✔ success, ✘ failed, ● running, ○ expected) and the latest build on each repository's default branch. The pane refreshes on a timer.
 
+Under a PR whose build failed, the pane lists each failed check (for GitHub Actions, `workflow / job`) as a link to its log, with up to three of its error lines: the run's failure annotations, such as a compiler error with its file and line, or else the check's own summary.
+
 When a build it is watching turns **failed**, the mod raises a toast and a native desktop notification. The first poll after the mod starts only records the current state, so builds that had already failed don't trigger alerts.
 
 ## Setup

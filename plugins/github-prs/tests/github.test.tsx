@@ -142,3 +142,101 @@ test('the pane and each repo collapse and expand', async ($, on) => {
     await ui.unmount()
   }
 })
+
+test('shows the failed checks and their errors under a failed PR', async ($, on) => {
+  let checksQuery = ''
+  on('env.get', () => ({ value: 'gho_env' }))
+  on('process.run', () => proc('acme/app\n'))
+  on('http.fetch', (_, e) => {
+    const body = JSON.parse(String(e.init?.body ?? '{}')) as { query: string; variables: Record<string, unknown> }
+    if (body.query.includes('contexts(')) {
+      checksQuery = JSON.stringify(body.variables)
+      return ok({
+        f0: {
+          pullRequest: {
+            commits: {
+              nodes: [
+                {
+                  commit: {
+                    statusCheckRollup: {
+                      contexts: {
+                        nodes: [
+                          {
+                            __typename: 'CheckRun',
+                            name: 'test',
+                            conclusion: 'FAILURE',
+                            detailsUrl: 'https://github.com/acme/app/actions/runs/1/job/2',
+                            title: null,
+                            checkSuite: { workflowRun: { workflow: { name: 'CI' } } },
+                            annotations: {
+                              nodes: [
+                                {
+                                  message: "Type 'string' is not assignable to type 'number'.\nmore detail",
+                                  path: 'src/app.ts',
+                                  annotationLevel: 'FAILURE',
+                                  location: { start: { line: 12 } },
+                                },
+                                {
+                                  message: 'Process completed with exit code 2.',
+                                  path: '.github',
+                                  annotationLevel: 'FAILURE',
+                                  location: null,
+                                },
+                                { message: 'Node 16 is deprecated', path: '.github', annotationLevel: 'WARNING', location: null },
+                              ],
+                            },
+                          },
+                          {
+                            __typename: 'CheckRun',
+                            name: 'lint',
+                            conclusion: 'SUCCESS',
+                            detailsUrl: null,
+                            title: null,
+                            checkSuite: null,
+                            annotations: { nodes: [] },
+                          },
+                          {
+                            __typename: 'StatusContext',
+                            context: 'ci/deploy-preview',
+                            state: 'ERROR',
+                            description: 'Preview build failed',
+                            targetUrl: 'https://preview.example/1',
+                          },
+                        ],
+                      },
+                    },
+                  },
+                },
+              ],
+            },
+          },
+        },
+      })
+    }
+    return ok({
+      r0: {
+        nameWithOwner: 'acme/app',
+        url: 'https://github.com/acme/app',
+        defaultBranchRef: { name: 'main', target: { oid: 'm1', statusCheckRollup: { state: 'SUCCESS' } } },
+        pullRequests: { nodes: [pr(7, 'FAILURE'), pr(8, 'SUCCESS')] },
+      },
+    })
+  })
+  on('ui.status', () => ({ value: undefined }))
+
+  for (const surface of ['terminal', 'desktop'] as const) {
+    const ui = await $.ui.mount({ ...PANE, surface })
+    await ui.press({ key: 'refresh' })
+    // Only the failed PR is asked about.
+    expect(checksQuery).toBe(JSON.stringify({ o0: 'acme', n0: 'app', p0: 7 }))
+    expect(await ui.find({ type: 'Link', text: /CI \/ test/ })).toBeDefined()
+    expect(await ui.find({ type: 'Text', text: /src\/app\.ts:12 Type 'string' is not assignable/ })).toBeDefined()
+    expect(await ui.find({ type: 'Text', text: /Process completed with exit code 2/ })).toBeDefined()
+    expect(await ui.find({ type: 'Text', text: /more detail/ })).toBeUndefined()
+    expect(await ui.find({ type: 'Text', text: /Node 16/ })).toBeUndefined()
+    expect(await ui.find({ type: 'Link', text: /lint/ })).toBeUndefined()
+    expect(await ui.find({ type: 'Link', text: /ci\/deploy-preview/ })).toBeDefined()
+    expect(await ui.find({ type: 'Text', text: /Preview build failed/ })).toBeDefined()
+    await ui.unmount()
+  }
+})

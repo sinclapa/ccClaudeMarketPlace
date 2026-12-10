@@ -1,7 +1,7 @@
 import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register } from 'claude-code'
 
-import type { Build, Collapsed, PullRequest, RepoView, Snapshot } from '../types'
+import type { Build, Collapsed, Failure, PullRequest, RepoView, Snapshot } from '../types'
 
 const PANE = 'github-prs'
 const TITLE = 'GitHub PRs'
@@ -10,7 +10,7 @@ const EMPTY: Snapshot = { fetchedAt: 0, error: null, isLoading: true, sections: 
 // Bump the tag when Snapshot's fields change: a value an earlier version
 // stored is then read as EMPTY instead of in the wrong shape.
 const snapshot = atom({ plugin: 'github-prs', key: 'snapshot' } as const, EMPTY, {
-  shape: 'snapshot-1',
+  shape: 'snapshot-2',
 })
 const OPEN: Collapsed = { isPane: false, sections: [] }
 const collapsed = atom({ plugin: 'github-prs', key: 'collapsed' } as const, OPEN, {
@@ -50,6 +50,36 @@ const GLYPH: Record<string, Glyph> = {
   EXPECTED: { mark: '○', color: 'subtle' },
 }
 const isFailed = (state: string | undefined) => state === 'FAILURE' || state === 'ERROR'
+// A check run's conclusion, or a status context's state, that fails the build.
+const FAILED_CHECK = new Set(['FAILURE', 'ERROR', 'TIMED_OUT', 'STARTUP_FAILURE', 'ACTION_REQUIRED'])
+// How much of a failure the pane shows under a PR.
+const MAX_CHECKS = 3
+const MAX_MESSAGES = 3
+
+const CONTEXTS_QUERY = `
+statusCheckRollup { contexts(first: 50) { nodes {
+  __typename
+  ... on CheckRun {
+    name conclusion detailsUrl title
+    checkSuite { workflowRun { workflow { name } } }
+    annotations(first: 20) { nodes { message path annotationLevel location { start { line } } } }
+  }
+  ... on StatusContext { context state description targetUrl }
+} } }`
+
+type RawContext =
+  | {
+      __typename: 'CheckRun'
+      name: string
+      conclusion: string | null
+      detailsUrl: string | null
+      title: string | null
+      checkSuite: { workflowRun: { workflow: { name: string } | null } | null } | null
+      annotations: {
+        nodes: { message: string; path: string; annotationLevel: string; location: { start: { line: number } } | null }[]
+      } | null
+    }
+  | { __typename: 'StatusContext'; context: string; state: string; description: string | null; targetUrl: string | null }
 
 type Config = { apiUrl: string; repos: string[]; pollMs: number; token: string }
 
@@ -86,6 +116,7 @@ function toPr(raw: RawPr): PullRequest {
     build: commit?.statusCheckRollup
       ? { id: `${repo}@${commit.oid}`, state: commit.statusCheckRollup.state, url: `${raw.url}/checks` }
       : null,
+    failures: [],
   }
 }
 
@@ -194,6 +225,81 @@ async function loadMine($: EngineInterface, auth: string): Promise<RepoView[]> {
   return [section('Authored by me', data.mine?.nodes), section('Awaiting my review', data.review?.nodes)]
 }
 
+const firstLine = (text: string | null | undefined) => (text ?? '').split(/\r?\n/).map(l => l.trim()).find(Boolean) ?? ''
+
+function toFailure(c: RawContext, prUrl: string): Failure | null {
+  if (c.__typename === 'StatusContext') {
+    if (!FAILED_CHECK.has(c.state)) return null
+    const line = firstLine(c.description)
+    return { name: c.context, url: c.targetUrl ?? `${prUrl}/checks`, messages: line ? [line] : [] }
+  }
+  if (!c.conclusion || !FAILED_CHECK.has(c.conclusion)) return null
+  const workflow = c.checkSuite?.workflowRun?.workflow?.name
+  const messages = (c.annotations?.nodes ?? [])
+    .filter(a => a.annotationLevel === 'FAILURE')
+    .map(a => {
+      const text = firstLine(a.message)
+      // Actions files its own "Process completed with exit code 1" under .github.
+      if (!a.path || a.path.startsWith('.github')) return text
+      return `${a.path}${a.location ? `:${a.location.start.line}` : ''} ${text}`
+    })
+    .filter(Boolean)
+  const title = firstLine(c.title)
+  return {
+    name: workflow ? `${workflow} / ${c.name}` : c.name,
+    url: c.detailsUrl ?? `${prUrl}/checks`,
+    messages: messages.length > 0 ? [...new Set(messages)] : title ? [title] : [],
+  }
+}
+
+// Asks for the failed checks of each PR whose build failed, in one query, and
+// fills in their failures. A refusal (a token without checks access, say)
+// leaves them empty rather than failing the poll.
+async function loadFailures($: EngineInterface, auth: string, sections: RepoView[]): Promise<RepoView[]> {
+  const failing = new Map<string, PullRequest>()
+  for (const s of sections) {
+    for (const pr of s.prs) if (isFailed(pr.build?.state)) failing.set(`${pr.repo}#${pr.number}`, pr)
+  }
+  if (failing.size === 0) return sections
+
+  const prs = [...failing.values()]
+  const decls = prs.map((_, i) => `$o${i}: String!, $n${i}: String!, $p${i}: Int!`).join(', ')
+  const fields = prs
+    .map(
+      (_, i) => `f${i}: repository(owner: $o${i}, name: $n${i}) {
+        pullRequest(number: $p${i}) { commits(last: 1) { nodes { commit { ${CONTEXTS_QUERY} } } } }
+      }`,
+    )
+    .join('\n')
+  const vars: Record<string, string | number> = {}
+  prs.forEach((pr, i) => {
+    const [owner = '', repo = ''] = pr.repo.split('/')
+    vars[`o${i}`] = owner
+    vars[`n${i}`] = repo
+    vars[`p${i}`] = pr.number
+  })
+
+  let data: Record<string, any>
+  try {
+    data = await graphql($, auth, `query(${decls}) { ${fields} }`, vars)
+  } catch {
+    return sections
+  }
+  const found = new Map<string, Failure[]>()
+  prs.forEach((pr, i) => {
+    const nodes: RawContext[] =
+      data[`f${i}`]?.pullRequest?.commits?.nodes?.[0]?.commit?.statusCheckRollup?.contexts?.nodes ?? []
+    found.set(
+      `${pr.repo}#${pr.number}`,
+      nodes.flatMap(c => (c ? (toFailure(c, pr.url) ?? []) : [])),
+    )
+  })
+  return sections.map(s => ({
+    ...s,
+    prs: s.prs.map(pr => ({ ...pr, failures: found.get(`${pr.repo}#${pr.number}`) ?? [] })),
+  }))
+}
+
 function alertFailures($: EngineInterface, sections: RepoView[]) {
   const seen = new Map<string, { state: string; label: string }>()
   for (const s of sections) {
@@ -247,7 +353,8 @@ async function poll($: EngineInterface) {
       return
     }
     const names = await repos($)
-    const sections = names.length > 0 ? await loadRepos($, auth, names) : await loadMine($, auth)
+    const listed = names.length > 0 ? await loadRepos($, auth, names) : await loadMine($, auth)
+    const sections = await loadFailures($, auth, listed)
     alertFailures($, sections)
     summarise($, sections)
     await update($, snapshot, () => ({ fetchedAt: Date.now(), error: null, isLoading: false, sections }))
@@ -333,6 +440,32 @@ export const register: Register = (on, options) => {
       return <Text color={g.color}>{g.mark}</Text>
     }
 
+    // Under a failed PR: each failed check, a link to its log, and its error lines.
+    const failures = (pr: PullRequest) => {
+      if (!isFailed(pr.build?.state) || pr.failures.length === 0) return null
+      const shown = pr.failures.slice(0, MAX_CHECKS)
+      const more = pr.failures.length - shown.length
+      return (
+        <Box flexDirection="column">
+          {shown.map(f => (
+            <Box flexDirection="column">
+              <Box>
+                <Text color="error">{'      ✘ '}</Text>
+                <Link href={f.url} label={cut(f.name, width - 8)} />
+              </Box>
+              {f.messages.slice(0, MAX_MESSAGES).map(m => (
+                <Text dimColor>{`        ${cut(m, width - 8)}`}</Text>
+              ))}
+              {f.messages.length > MAX_MESSAGES && (
+                <Text dimColor>{`        +${f.messages.length - MAX_MESSAGES} more`}</Text>
+              )}
+            </Box>
+          ))}
+          {more > 0 && <Text dimColor>{`      +${more} more failed checks`}</Text>}
+        </Box>
+      )
+    }
+
     const total = snap.sections.reduce(
       (sum, s) => {
         const c = counts(s)
@@ -394,22 +527,25 @@ export const register: Register = (on, options) => {
                 {isOpen && s.prs.length === 0 && <Text dimColor>  No open pull requests.</Text>}
                 {isOpen &&
                   s.prs.map(pr => (
-                    <Box>
-                      <Text>  </Text>
-                      {status(pr.build)}
-                      <Text> </Text>
-                      <Link href={pr.url} label={`#${pr.number}`} />
-                      <Text dimColor={pr.isDraft}>
-                        {' '}
-                        {cut(
-                          `${pr.isDraft ? '[draft] ' : ''}${pr.title}`,
-                          Math.max(10, width - 16 - String(pr.number).length - pr.author.length),
-                        )}
-                      </Text>
-                      <Text dimColor>
-                        {' '}@{pr.author}
-                        {isMine ? ` · ${pr.repo.split('/').pop()}` : ''}
-                      </Text>
+                    <Box flexDirection="column">
+                      <Box>
+                        <Text>  </Text>
+                        {status(pr.build)}
+                        <Text> </Text>
+                        <Link href={pr.url} label={`#${pr.number}`} />
+                        <Text dimColor={pr.isDraft}>
+                          {' '}
+                          {cut(
+                            `${pr.isDraft ? '[draft] ' : ''}${pr.title}`,
+                            Math.max(10, width - 16 - String(pr.number).length - pr.author.length),
+                          )}
+                        </Text>
+                        <Text dimColor>
+                          {' '}@{pr.author}
+                          {isMine ? ` · ${pr.repo.split('/').pop()}` : ''}
+                        </Text>
+                      </Box>
+                      {failures(pr)}
                     </Box>
                   ))}
               </Box>
