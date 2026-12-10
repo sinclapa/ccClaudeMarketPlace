@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ccClaudeMarketPlace: Claude Code mods by sinclapa</title>
+  <meta name="description" content="Claude Code mods by sinclapa, installable with one line.">
+  <style>
+    :root {
+      --bg: #f6f5f1;
+      --panel: #ffffff;
+      --ink: #1c1b19;
+      --muted: #66625a;
+      --line: #e2ded5;
+      --accent: #0f766e;
+      --accent-ink: #ffffff;
+      --code-bg: #1c1b19;
+      --code-ink: #f0ede6;
+      --chip: #ecebe6;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #141413;
+        --panel: #1d1c1a;
+        --ink: #ecebe6;
+        --muted: #a29e94;
+        --line: #2f2d29;
+        --accent: #2dd4bf;
+        --accent-ink: #0b1f1d;
+        --code-bg: #0d0d0c;
+        --code-ink: #ecebe6;
+        --chip: #2a2926;
+      }
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--ink);
+      font: 16px/1.55 ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+    }
+    main { max-width: 880px; margin: 0 auto; padding: 56px 24px 72px; }
+    header { margin-bottom: 40px; }
+    .eyebrow {
+      font: 600 12px/1 ui-monospace, "Cascadia Code", Menlo, monospace;
+      letter-spacing: .12em; text-transform: uppercase; color: var(--accent);
+    }
+    h1 { font-size: clamp(30px, 5vw, 44px); line-height: 1.1; margin: 12px 0 10px; letter-spacing: -.02em; }
+    .lede { color: var(--muted); font-size: 18px; margin: 0; max-width: 60ch; }
+    h2 { font-size: 14px; text-transform: uppercase; letter-spacing: .1em; color: var(--muted); margin: 40px 0 14px; }
+    .cmd {
+      display: flex; align-items: center; gap: 12px;
+      background: var(--code-bg); color: var(--code-ink);
+      border-radius: 10px; padding: 12px 12px 12px 16px; margin: 8px 0;
+      font: 14px/1.4 ui-monospace, "Cascadia Code", Menlo, monospace;
+    }
+    .cmd code { flex: 1; overflow-x: auto; white-space: nowrap; }
+    .cmd code::before { content: "> "; color: var(--accent); }
+    .cmd.shell code::before { content: "$ "; }
+    button.copy {
+      flex: none; border: 0; border-radius: 6px; cursor: pointer;
+      background: var(--accent); color: var(--accent-ink);
+      font: 600 12px/1 ui-sans-serif, system-ui, sans-serif; padding: 8px 10px;
+    }
+    button.copy:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+    .note { color: var(--muted); font-size: 14px; margin: 6px 0 0; }
+    .grid { display: grid; gap: 16px; }
+    article {
+      background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 24px;
+    }
+    .title { display: flex; flex-wrap: wrap; align-items: baseline; gap: 10px; }
+    .title h3 { margin: 0; font: 700 20px/1.2 ui-monospace, "Cascadia Code", Menlo, monospace; }
+    .chip {
+      background: var(--chip); color: var(--muted); border-radius: 999px;
+      font: 12px/1 ui-monospace, Menlo, monospace; padding: 5px 9px;
+    }
+    article p.desc { margin: 10px 0 16px; }
+    table { width: 100%; border-collapse: collapse; font-size: 14px; margin-top: 8px; }
+    th, td { text-align: left; padding: 8px 10px 8px 0; border-top: 1px solid var(--line); vertical-align: top; }
+    th { color: var(--muted); font-weight: 600; }
+    td:first-child { white-space: nowrap; font-weight: 600; }
+    td code { font: 13px ui-monospace, Menlo, monospace; background: var(--chip); padding: 1px 5px; border-radius: 4px; }
+    details summary { cursor: pointer; color: var(--muted); font-size: 14px; margin-top: 14px; }
+    .links { display: flex; gap: 16px; margin-top: 16px; font-size: 14px; }
+    a { color: var(--accent); }
+    .status { color: var(--muted); }
+    footer { margin-top: 56px; color: var(--muted); font-size: 14px; border-top: 1px solid var(--line); padding-top: 20px; }
+  </style>
+</head>
+<body>
+<main>
+  <header>
+    <div class="eyebrow">Claude Code marketplace</div>
+    <h1 id="name">ccClaudeMarketPlace</h1>
+    <p class="lede" id="lede">Claude Code mods by sinclapa. Each one installs with one line typed at the Claude Code prompt.</p>
+  </header>
+
+  <section>
+    <h2>Add the marketplace</h2>
+    <div class="cmd"><code>/plugin marketplace add sinclapa/ccClaudeMarketPlace</code><button class="copy" type="button">Copy</button></div>
+    <p class="note">Optional: installing a mod below adds the marketplace too. In the desktop app, click + next to the prompt box, then Plugins, Add marketplace.</p>
+  </section>
+
+  <section>
+    <h2>Mods</h2>
+    <div class="grid" id="plugins"><p class="status">Loading the marketplace…</p></div>
+    <noscript><p>This list needs JavaScript. The mods are listed in <a href="https://github.com/sinclapa/ccClaudeMarketPlace/blob/main/.claude-plugin/marketplace.json">marketplace.json</a>.</p></noscript>
+  </section>
+
+  <footer>
+    Source on <a href="https://github.com/sinclapa/ccClaudeMarketPlace">GitHub</a> · <a href="https://github.com/sinclapa/ccClaudeMarketPlace/blob/main/LICENSE">MIT License</a>
+  </footer>
+</main>
+
+<script>
+  const REPO = 'sinclapa/ccClaudeMarketPlace'
+  const BLOB = `https://github.com/${REPO}/blob/main/`
+  const TREE = `https://github.com/${REPO}/tree/main/`
+
+  const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]))
+  const tidy = p => String(p).replace(/^\.\//, '').replace(/\/+$/, '')
+  const cmd = (text, shell) =>
+    `<div class="cmd${shell ? ' shell' : ''}"><code>${esc(text)}</code><button class="copy" type="button">Copy</button></div>`
+
+  function optionsTable(userConfig) {
+    const rows = Object.entries(userConfig || {})
+    if (rows.length === 0) return ''
+    const body = rows.map(([key, f]) => `<tr>
+        <td>${esc(f.title || key)}</td>
+        <td>${f.default === '' || f.default === undefined ? '<span class="status">(empty)</span>' : `<code>${esc(f.default)}</code>`}</td>
+        <td>${esc(f.description)}</td>
+      </tr>`).join('')
+    return `<details><summary>Options (${rows.length}), set in /config</summary>
+      <table><thead><tr><th>Option</th><th>Default</th><th>Meaning</th></tr></thead><tbody>${body}</tbody></table></details>`
+  }
+
+  async function card(entry, marketplace) {
+    const dir = typeof entry.source === 'string' ? tidy(entry.source) : null
+    let manifest = {}
+    if (dir !== null) {
+      try {
+        const res = await fetch(`${dir ? dir + '/' : ''}.claude-plugin/plugin.json`)
+        if (res.ok) manifest = await res.json()
+      } catch { /* the entry alone still draws */ }
+    }
+    const name = entry.name
+    const version = entry.version || manifest.version
+    const description = entry.description || manifest.description || ''
+    const license = manifest.license || 'MIT'
+    return `<article id="${esc(name)}">
+      <div class="title"><h3>${esc(name)}</h3>${version ? `<span class="chip">v${esc(version)}</span>` : ''}<span class="chip">${esc(license)}</span></div>
+      <p class="desc">${esc(description)}</p>
+      ${cmd(`/plugin install ${name} --marketplace ${REPO}`)}
+      ${cmd(`claude plugin install ${name} --marketplace ${REPO}`, true)}
+      ${optionsTable(manifest.userConfig)}
+      ${dir !== null ? `<div class="links"><a href="${TREE}${esc(dir)}">Source</a><a href="${BLOB}${esc(dir ? dir + '/' : '')}README.md">README</a></div>` : ''}
+    </article>`
+  }
+
+  async function load() {
+    const list = document.getElementById('plugins')
+    try {
+      const res = await fetch('.claude-plugin/marketplace.json')
+      if (!res.ok) throw new Error(`HTTP ${res.status}`)
+      const marketplace = await res.json()
+      if (marketplace.description) document.getElementById('lede').textContent =
+        `${marketplace.description}. Each one installs with one line typed at the Claude Code prompt.`
+      const plugins = marketplace.plugins || []
+      list.innerHTML = plugins.length
+        ? (await Promise.all(plugins.map(p => card(p, marketplace)))).join('')
+        : '<p class="status">No mods listed yet.</p>'
+    } catch (err) {
+      list.innerHTML = `<p class="status">Couldn't load the marketplace (${esc(err.message)}). See <a href="${BLOB}.claude-plugin/marketplace.json">marketplace.json</a>.</p>`
+    }
+  }
+
+  document.addEventListener('click', async e => {
+    const button = e.target.closest('button.copy')
+    if (!button) return
+    const text = button.previousElementSibling.textContent
+    try {
+      await navigator.clipboard.writeText(text)
+      button.textContent = 'Copied'
+    } catch {
+      button.textContent = 'Select & copy'
+    }
+    setTimeout(() => { button.textContent = 'Copy' }, 1500)
+  })
+
+  load()
+</script>
+</body>
+</html>

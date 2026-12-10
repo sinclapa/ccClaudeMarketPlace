@@ -1,6 +1,6 @@
 # ccClaudeMarketPlace
 
-Claude Code mods by sinclapa.
+Claude Code mods by sinclapa. Browse them at **https://sinclapa.github.io/ccClaudeMarketPlace/**.
 
 | Mod | What it does |
 | --- | --- |
@@ -23,3 +23,7 @@ claude plugin install github-prs --marketplace sinclapa/ccClaudeMarketPlace
 ```
 
 In the desktop app, where `/plugin` does not run: click + next to the prompt box, then Plugins, Add marketplace with `sinclapa/ccClaudeMarketPlace`, then Add plugin.
+
+## License
+
+MIT, see [LICENSE](LICENSE).
