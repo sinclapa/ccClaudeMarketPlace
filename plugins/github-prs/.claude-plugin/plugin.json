@@ -1,0 +1,32 @@
+{
+  "name": "github-prs",
+  "version": "0.1.0",
+  "description": "A pane listing open GitHub pull requests and the latest check/build state, with a popup when a build fails",
+  "types": "./types/index.d.ts",
+  "userConfig": {
+    "repos": {
+      "type": "string",
+      "title": "Repositories",
+      "description": "Comma-separated owner/repo names. Left empty, the repository of the session's folder is used, or else your own open PRs and the ones awaiting your review",
+      "default": ""
+    },
+    "pollSeconds": {
+      "type": "number",
+      "title": "Poll interval (seconds)",
+      "description": "How often to refresh from GitHub",
+      "default": 60
+    },
+    "token": {
+      "type": "string",
+      "title": "GitHub token (optional)",
+      "description": "Left empty, GH_TOKEN / GITHUB_TOKEN or `gh auth token` is used. A token set here is saved in plain text in settings.json",
+      "default": ""
+    },
+    "apiUrl": {
+      "type": "string",
+      "title": "GitHub API URL",
+      "description": "https://api.github.com, or https://<host>/api for GitHub Enterprise Server",
+      "default": "https://api.github.com"
+    }
+  }
+}

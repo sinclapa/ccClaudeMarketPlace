@@ -1,0 +1,12 @@
+{
+  "name": "ccClaudeMarketPlace",
+  "description": "Claude Code mods by sinclapa",
+  "owner": { "name": "sinclapa" },
+  "plugins": [
+    {
+      "name": "github-prs",
+      "source": "./plugins/github-prs",
+      "description": "A pane listing open GitHub pull requests and the latest check/build state, with a popup when a build fails"
+    }
+  ]
+}
